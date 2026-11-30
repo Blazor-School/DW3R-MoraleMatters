@@ -1,5 +1,6 @@
 #include "Game.h"
 #include "MinHook.h"
+#include <atomic>
 #include <stddef.h>
 #include <string.h>
 
@@ -124,6 +125,7 @@ namespace MoraleMatters
         ResetArchers();
         ResetKillRewards();
         ResetExperience();
+        CaptureGoreImpacts(false);
         memset(Reinforcements, 0, sizeof(Reinforcements));
         memset(Arrivals, 0, sizeof(Arrivals));
         memset(GroupEvents, 0, sizeof(GroupEvents));
@@ -207,12 +209,19 @@ namespace MoraleMatters
         return ValidGroups > 0 && ValidCorps > 0;
     }
 
+    static float CharacterHealth(void* character)
+    {
+        using GetFn = float (*)(void*);
+        return reinterpret_cast<GetFn>(Image + GameRva<0x17481D0>())(character);
+    }
+
     #include "Experience.inc"
     #include "Behavior.inc"
     #include "GuardPressure.inc"
     #include "Archers.inc"
     #include "WeaponFusion.inc"
     #include "OnscreenCombat.inc"
+    #include "GoreCapture.inc"
     #include "Supplies.inc"
 
     static bool BreakWithdraws(void* controller, void* character, void* group)
@@ -855,9 +864,8 @@ namespace MoraleMatters
         // NPCs use cached HP while simulated and GAS HP while instantiated.
         // The game's own setter updates the appropriate store and the cached value.
         using SetFn = void (*)(void*, float);
-        using GetFn = float (*)(void*);
         reinterpret_cast<SetFn>(Image + GameRva<0x1748200>())(character, value);
-        if (fabsf(reinterpret_cast<GetFn>(Image + GameRva<0x17481D0>())(character) - value) > 0.1f)
+        if (fabsf(CharacterHealth(character) - value) > 0.1f)
             return false;
         void* group = Group(GroupIdFromCharacter(character));
         if (group && MemberIdFromCharacter(character) == -1)
@@ -888,6 +896,7 @@ namespace MoraleMatters
         ArcherSetTarget = reinterpret_cast<ArcherSetFn>(Image + GameRva<0x13CE640>());
         ArcherRandomState ^= static_cast<uint32_t>(GetTickCount64());
         if (!ArcherRandomState) ArcherRandomState = 1;
+        GoreHealth = reinterpret_cast<GoreHealthFn>(Image + GameRva<0x17481D0>());
         HookSpec hooks[] = {
             {GameRva<0x1641D20>(), reinterpret_cast<void*>(&SelectEquipment), reinterpret_cast<void**>(&OriginalSelectEquipment)},
             {GameRva<0x1646040>(), reinterpret_cast<void*>(&EquipmentFocus), reinterpret_cast<void**>(&OriginalEquipmentFocus)},
@@ -926,6 +935,8 @@ namespace MoraleMatters
             {GameRva<0x13DBC20>(), reinterpret_cast<void*>(&BehaviorTick), reinterpret_cast<void**>(&OriginalBehaviorTick)},
             {GameRva<0x13B1A30>(), reinterpret_cast<void*>(&FormationOffset), reinterpret_cast<void**>(&OriginalFormationOffset)},
             {GameRva<0x13AB470>(), reinterpret_cast<void*>(&OffscreenCasualties), reinterpret_cast<void**>(&OriginalOffscreenCasualties)},
+            {GameRva<0x15345A0>(), reinterpret_cast<void*>(&ObserveGoreHit), reinterpret_cast<void**>(&calculate)},
+            {GameRva<0x15340B0>(), reinterpret_cast<void*>(&ObserveGoreCommit), reinterpret_cast<void**>(&commit)},
             {GameRva<0x1534B60>(), reinterpret_cast<void*>(&OnscreenHit), reinterpret_cast<void**>(&OriginalOnscreenHit)},
             {GameRva<0x1377DF0>(), reinterpret_cast<void*>(&RequestDrop), reinterpret_cast<void**>(&OriginalRequestDrop)},
             {GameRva<0x1749490>(), reinterpret_cast<void*>(&DropCombo), reinterpret_cast<void**>(&OriginalDropCombo)}

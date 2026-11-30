@@ -300,8 +300,7 @@ extern "C" __declspec(dllexport) int MoraleMatters_Query(lua_State* lua)
         Number(lua, feedback.breakSequence);
         Number(lua, static_cast<double>(feedback.hitSequence));
         Number(lua, feedback.objectIndex);
-        Number(lua, feedback.refilled ? 1 : 0);
-        return 15;
+        return 14;
     }
     if (operation == 17)
     {
@@ -358,6 +357,45 @@ extern "C" __declspec(dllexport) int MoraleMatters_Query(lua_State* lua)
         void* row = reinterpret_cast<void*>(Integer(lua, 3));
         PushInteger(lua, manager ? AddBodyguardFusionRow(manager, row) : BodyguardFusionAvailable());
         return 1;
+    }
+    if (operation == 23)
+    {
+        CaptureGoreImpacts(Integer(lua, 2) != 0);
+        return 0;
+    }
+    if (operation == 24)
+    {
+        GoreImpact impact;
+        int victim, attacker;
+        if (!ReadGoreImpact(reinterpret_cast<void*>(Integer(lua, 2)), impact, victim, attacker))
+            return 0;
+        PushInteger(lua, victim);
+        PushInteger(lua, attacker);
+        PushInteger(lua, reinterpret_cast<uintptr_t>(impact.victim));
+        PushInteger(lua, reinterpret_cast<uintptr_t>(impact.attacker));
+        PushInteger(lua, impact.flags);
+        PushInteger(lua, impact.id);
+        PushInteger(lua, GetTickCount64() - impact.timestamp);
+        Number(lua, impact.before);
+        Number(lua, impact.after);
+        const GorePosition points[] = {impact.source, impact.target, impact.projectile};
+        for (const auto& point : points)
+        {
+            Number(lua, point.x);
+            Number(lua, point.y);
+            Number(lua, point.z);
+        }
+        return 18;
+    }
+    if (operation == 25)
+    {
+        const auto statistics = ReadGoreStatistics();
+        PushInteger(lua, statistics.calls);
+        PushInteger(lua, statistics.noResult);
+        PushInteger(lua, statistics.noLoss);
+        PushInteger(lua, statistics.confirmed);
+        PushInteger(lua, statistics.overflow);
+        return 5;
     }
     return 0;
 }

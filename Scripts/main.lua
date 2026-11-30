@@ -102,6 +102,38 @@ local function guard(name, action)
     return ok
 end
 
+local gore
+if number("gore.enabled",0,0,1)==1 and number("gore.bloodintensity",1,0,2.5)>0 then
+    guard("Battlefield blood",function()
+        local directory = modDir .. "\\Scripts\\"
+        local geometry = dofile(directory .. "GoreGeometry.lua")
+        local combat = dofile(directory .. "GoreCombat.lua")
+        local renderer = dofile(directory .. "GoreEffects.lua")
+        gore = dofile(directory .. "Gore.lua").new(geometry,combat,renderer,{
+            BloodIntensity=number("gore.bloodintensity",1,0,2.5),
+            NormalAttackIntensity=number("gore.normalattackintensity",1,0,2.5),
+            ChargeAttackIntensity=number("gore.chargeattackintensity",1.2,0,2.5),
+            MusouIntensity=number("gore.musouintensity",0.9,0,2.5),
+            ProjectileIntensity=number("gore.projectileintensity",0.55,0,2.5),
+            OfficerIntensity=number("gore.officerintensity",1.15,0.5,2),
+            EnableGroundSplatter=number("gore.groundsplatter",1,0,1)==1,
+            EnableWallSplatter=number("gore.wallsplatter",1,0,1)==1,
+            EnableBloodPools=number("gore.bloodpools",1,0,1)==1,
+            BloodPoolSize=number("gore.bloodpoolsize",1,0.35,1.6),
+            MaxActiveDecals=math.floor(number("gore.maxactivedecals",56,0,100)),
+            DecalLifetime=number("gore.decallifetime",18,3,90),
+            MaxEffectDistance=number("gore.maxeffectdistance",28,5,65),
+            ParticleQuality=math.floor(number("gore.particlequality",2,1,3)),
+            AffectAllies=number("gore.affectallies",1,0,1)==1,
+            AffectPlayer=number("gore.affectplayer",1,0,1)==1,
+            DebugMode=liveEvidence or number("gore.debugmode",0,0,1)==1
+        },log,bridge)
+        if type(RegisterLoadMapPreHook)=="function" then
+            RegisterLoadMapPreHook(function() guard("Battlefield blood",gore.clear) end)
+        end
+    end)
+end
+
 local function hold(asset)
     if not valid(asset) then return nil end
     local address = asset:GetAddress()
@@ -737,6 +769,7 @@ ExecuteInGameThread(function()
     bindKey(Key[reportKey],function() reportShown=not reportShown end)
     LoopInGameThreadWithDelay(8, function()
         guard("Infantry slump", infantrySlump.update)
+        if gore then guard("Battlefield blood",gore.update) end
     end)
     LoopInGameThreadWithDelay(50, function()
         if updateBodyguardFusion then guard("Bodyguard Weapon Fusion", updateBodyguardFusion) end
@@ -762,6 +795,7 @@ ExecuteInGameThread(function()
         guard("Update", function()
             local status = bridge(0)
             if status ~= 1 then
+                if gore then guard("Battlefield blood",gore.clear) end
                 if status and status ~= 0 and not nativeWarned then log("Native core inactive (status "..tostring(status).."); gameplay and HUD updates skipped."); nativeWarned=true end
                 return
             end
@@ -769,11 +803,17 @@ ExecuteInGameThread(function()
             ui = ui or StaticFindObject("/Script/Refine.Default__UIFunction")
             if not valid(ui) then return end
             feedbackSuspended = updateResults()
-            if feedbackSuspended then guardFeedback:hide(); infantrySlump.clear(); return end
+            if feedbackSuspended then
+                if gore then guard("Battlefield blood",gore.clear) end
+                guardFeedback:hide(); infantrySlump.clear(); return
+            end
             if not valid(characterManager) then characterManager = FindFirstOf("CharacterManager") end
             if not valid(ui) or not valid(characterManager) then return end
             guard("Classification", classify)
-            if not bindHUD() then infantrySlump.clear(); return end
+            if not bindHUD() then
+                if gore then guard("Battlefield blood",gore.clear) end
+                infantrySlump.clear(); return
+            end
             local now,generation = bridge(12)
             if generation ~= experienceGeneration then
                 experienceGeneration=generation
@@ -784,6 +824,7 @@ ExecuteInGameThread(function()
             local started = profile and bridge(10) or 0
             local clockStarted = profile and os.clock() or 0
             local players,support,liveHealth = scanCharacters()
+            if gore then guard("Battlefield blood",function() gore.observe(players[1] and players[1].character,characterManager,generation) end) end
             local byId,list,groups = formations(players,liveHealth)
             infantrySlump.observe(characterManager,players,groups,generation)
             local completions = experience:update(now or 0,byId,groups,players,support)

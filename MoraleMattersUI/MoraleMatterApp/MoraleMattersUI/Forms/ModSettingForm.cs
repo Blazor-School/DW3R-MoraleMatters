@@ -10,6 +10,54 @@ public class ModSettingForm : IValidatableObject
 
     public bool GeneralProfile { get; set; } = false;
 
+    // [Gore]
+    public bool GoreEnabled { get; set; }
+
+    [Range(0.0, 2.5)]
+    public double GoreBloodIntensity { get; set; } = 1;
+
+    [Range(0.0, 2.5)]
+    public double GoreNormalAttackIntensity { get; set; } = 1;
+
+    [Range(0.0, 2.5)]
+    public double GoreChargeAttackIntensity { get; set; } = 1.2;
+
+    [Range(0.0, 2.5)]
+    public double GoreMusouIntensity { get; set; } = 0.9;
+
+    [Range(0.0, 2.5)]
+    public double GoreProjectileIntensity { get; set; } = 0.55;
+
+    [Range(0.5, 2.0)]
+    public double GoreOfficerIntensity { get; set; } = 1.15;
+
+    public bool GoreGroundSplatter { get; set; } = true;
+
+    public bool GoreWallSplatter { get; set; } = true;
+
+    public bool GoreBloodPools { get; set; } = true;
+
+    [Range(0.35, 1.6)]
+    public double GoreBloodPoolSize { get; set; } = 1;
+
+    [Range(0, 100)]
+    public int GoreMaxActiveDecals { get; set; } = 56;
+
+    [Range(3.0, 90.0)]
+    public double GoreDecalLifetime { get; set; } = 18;
+
+    [Range(5.0, 65.0)]
+    public double GoreMaxEffectDistance { get; set; } = 28;
+
+    [Range(1, 3)]
+    public int GoreParticleQuality { get; set; } = 2;
+
+    public bool GoreAffectAllies { get; set; } = true;
+
+    public bool GoreAffectPlayer { get; set; } = true;
+
+    public bool GoreDebugMode { get; set; }
+
     // [Offscreen]
     public bool OffscreenEnabled { get; set; } = true;
 

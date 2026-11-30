@@ -33,6 +33,12 @@ static void Jump(uint8_t* image, uintptr_t rva, void* target)
     image[rva + 10] = 0xFF; image[rva + 11] = 0xE0;
 }
 
+static float CalculatedDamage = 0;
+static float CommittedHealth = 0;
+static float ReadFixtureHealth(void* actor) { return At<float>(actor, 0x880); }
+static void CalculateFixtureHit(void*, void**, float* damage) { *damage = CalculatedDamage; }
+static void CommitFixtureHit(void*, void* actor) { At<float>(actor, 0x880) = CommittedHealth; }
+
 int main(int argc, char** argv)
 {
     AddVectoredExceptionHandler(1, &FormulaException);
@@ -60,14 +66,22 @@ int main(int argc, char** argv)
         CHECK(static_cast<uint64_t>(section[i].VirtualAddress) + section[i].SizeOfRawData <= nt->OptionalHeader.SizeOfImage);
         memcpy(Image + section[i].VirtualAddress, bytes + section[i].PointerToRawData, section[i].SizeOfRawData);
     }
-    bool found = false;
-    for (const auto& expected : GameExpectedHooks())
-        if (expected.rva == 0x1534B60)
-        {
-            CHECK(memcmp(Image + GameRva(expected.rva), expected.bytes, sizeof(expected.bytes)) == 0);
-            found = true;
-        }
-    CHECK(found);
+    const unsigned hookRvas[] = {0x1534B60u, 0x15345A0u, 0x15340B0u};
+    for (auto rva : hookRvas)
+    {
+        bool found = false;
+        for (const auto& expected : GameExpectedHooks())
+            if (expected.rva == rva)
+            {
+                CHECK(memcmp(Image + GameRva(expected.rva), expected.bytes, sizeof(expected.bytes)) == 0);
+                found = true;
+            }
+        CHECK(found);
+    }
+    const auto returnRva = GameRva<0x1534911>();
+    int32_t damageCallRva;
+    memcpy(&damageCallRva, Image + returnRva - sizeof(damageCallRva), sizeof(damageCallRva));
+    CHECK(Image[returnRva - 5] == 0xE8 && returnRva + damageCallRva == GameRva<0x1534B60>());
     free(bytes);
     const auto nativeGroupStride = NativeTestGroupStride(Image);
     CHECK(nativeGroupStride == BattleGroupStride());
@@ -155,6 +169,57 @@ int main(int argc, char** argv)
     At<float>(Rates[0], 0xFC) = 2; // Native power-up is kept, with base remaining 1.
     OnscreenHit(Characters[0], Characters[1], 10, 0, &damage, &auxiliary, &nativeFlag);
     CHECK(Near(damage, nativeDamage * 5));
+
+    uint8_t characterManager[0x60] = {};
+    void* listedCharacters[] = {Characters[0], Characters[1]};
+    At<void**>(characterManager, 0x50) = listedCharacters;
+    At<int>(characterManager, 0x58) = 2;
+    At<uint8_t>(Characters[0], 0x74C) = 0;
+    At<uint8_t>(Characters[1], 0x74C) = 2;
+    At<int>(Characters[1], 0x7A4) = 1;
+    At<int>(Characters[1], 0xC) = 5;
+    At<float>(Characters[1], 0x880) = 7;
+    calculate = &CalculateFixtureHit;
+    commit = &CommitFixtureHit;
+    GoreHealth = &ReadFixtureHealth;
+    uint8_t attack[0x3A8] = {};
+    void* victim = Characters[1];
+    At<void*>(attack, 0x3A0) = Characters[0];
+    At<uint64_t>(attack, 0x2E0) = 1;
+    int victimSlot, attackerSlot;
+    GoreImpact impact;
+    auto readImpact = [&] { return ReadGoreImpact(characterManager, impact, victimSlot, attackerSlot); };
+    CaptureGoreImpacts(true);
+    OnscreenHit(Characters[0], Characters[1], 100, 1, &damage, &auxiliary, &nativeFlag);
+    CHECK(!readImpact()); // A calculation preview cannot enqueue.
+    CommittedHealth = 7;
+    ObserveGoreHit(attack, &victim, &damage);
+    ObserveGoreCommit(Rates[1], victim);
+    CHECK(!readImpact()); // Block or guard-only reaction.
+    CalculatedDamage = 4;
+    ObserveGoreHit(attack, &victim, &damage);
+    CHECK(damage == 4 && !readImpact()); // No HP commit yet.
+    ObserveGoreCommit(Rates[1], victim);
+    CHECK(!readImpact()); // Positive result with unchanged health.
+    ObserveGoreHit(attack, &victim, &damage);
+    CommittedHealth = 3;
+    ObserveGoreCommit(Rates[1], victim);
+    CHECK(readImpact() && victimSlot == 2 && attackerSlot == 1 && impact.victim == victim && impact.attacker == Characters[0]);
+    CHECK(impact.flags == 1 && impact.before == 7 && impact.after == 3);
+    const auto firstImpact = impact.id;
+    ObserveGoreCommit(Rates[1], victim);
+    CHECK(!readImpact()); // A repeated commit cannot replay a candidate.
+    ObserveGoreHit(attack, &victim, &damage);
+    CommittedHealth = 1;
+    ObserveGoreCommit(Rates[1], victim);
+    CHECK(readImpact() && impact.id > firstImpact && impact.before == 3 && impact.after == 1);
+    ObserveGoreHit(attack, &victim, &damage);
+    CommittedHealth = 0;
+    ObserveGoreCommit(Rates[1], victim);
+    At<int>(Characters[1], 0xC) = 6;
+    CHECK(!readImpact()); // Recycled actor index.
+    CaptureGoreImpacts(false);
+    CHECK(!readImpact());
     printf("PASS: %d assertions executing the actual supported native hit formula with controlled engine dependencies; no live battle or animations simulated.\n", Assertions);
     VirtualFree(Image, 0, MEM_RELEASE);
     return 0;

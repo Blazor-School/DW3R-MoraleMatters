@@ -30,7 +30,11 @@ public class ModService(VelopackLogger VelopackLogger)
         ["58396C9A8C7BF2325C3C52B91217D7D1DDD79CB6FCD7911EB1A66EBF7BF3FC98"] = "1.8.0",
         ["6EE18A5DE33FFD9ACA64408B56E8C0E37AC8C20CD76395231EF7EE711885B419"] = "1.8.1",
         ["7F8765D3461991A086E6341541CFDBD8C0F09C4115EBA4B16D2C8B982D33BE37"] = "1.8.2",
-        ["F54313515EA082C811C0D353D5BA03086FBCEF13707FD09ABD6D2ED78CC37D0D"] = "1.9.0"
+        ["F54313515EA082C811C0D353D5BA03086FBCEF13707FD09ABD6D2ED78CC37D0D"] = "1.9.0",
+        ["37FD748220790A44603CA0677181B46352A10B20E8491CB3D40BC78189C46B77"] = "2.0.0",
+        ["4B26596AA88260558EDF8EC93D1397EEE246C08DC05D1A21B0C6AD511FF29A80"] = "2.0.0",
+        ["46BBC0A8AAF5E8A80AFEDF28EBA6277D31D1222502A912AB82C04329C69C3325"] = "2.0.0",
+        ["536BC5DE19229BCB795288B8F5CF9DBB4EA43BA7AA05AA8ABCFAF6858620A181"] = "2.0.0"
     };
 
     private const string _appId = "MoraleMatters";
@@ -99,7 +103,7 @@ public class ModService(VelopackLogger VelopackLogger)
 
     public async Task SaveModSettingsAsync(string gamePath, ModSettingForm settings)
     {
-        string[] sections = ["General", "OffscreenKillRewards", "Offscreen", "Reinforcements", "SurpriseForces", "Drops", "WeaponFusion", "Archers", "EnemyProximity", "GuardPressure", "Behavior", "Support", "Casualties", "Combat", "HUD", "Battlefield", "Rescue", "Report"];
+        string[] sections = ["General", "Gore", "OffscreenKillRewards", "Offscreen", "Reinforcements", "SurpriseForces", "Drops", "WeaponFusion", "Archers", "EnemyProximity", "GuardPressure", "Behavior", "Support", "Casualties", "Combat", "HUD", "Battlefield", "Rescue", "Report"];
         var groups = typeof(ModSettingForm).GetProperties().GroupBy(property => sections.First(section => property.Name.StartsWith(section, StringComparison.Ordinal)));
         var content = new StringBuilder();
 

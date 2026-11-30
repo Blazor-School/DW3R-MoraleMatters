@@ -3,6 +3,8 @@
 local GuardFeedback = {}
 GuardFeedback.__index = GuardFeedback
 local WIDTH, HEIGHT, ICON, ICON_HEIGHT, STEP, MAX_SHIELDS = 200, 84, 24, 28, 28, 6
+local SHATTER_SECONDS = 0.22
+local ICON_TOP = 8
 local colors = {
     pressure={R=1,G=0.76,B=0.26,A=1},
     strained={R=1,G=0.39,B=0.12,A=1},
@@ -12,7 +14,7 @@ local colors = {
 local function finite(value) return type(value)=="number" and value==value and value~=math.huge and value~=-math.huge end
 
 function GuardFeedback.new(api)
-    local self = setmetatable({api=api,pool={},names={},lastSequence=0,lastHitSequence=0,lastSoundAt=-math.huge,lastBreakAt=-math.huge}, GuardFeedback)
+    local self = setmetatable({api=api,pool={},lastSequence=0,lastHitSequence=0,lastSoundAt=-math.huge,lastBreakAt=-math.huge}, GuardFeedback)
     self.enabled = api.number("guardpressure.enabled",1,0,1)==1
     self.bar = api.number("guardpressure.showpressurebar",1,0,1)==1
     self.indicator = api.number("guardpressure.showbreakindicator",1,0,1)==1
@@ -27,7 +29,6 @@ end
 
 function GuardFeedback:hide()
     for _, panel in pairs(self.pool) do if self.api.valid(panel.root) then self.api.visibility(panel.root,panel,1) end end
-    self:restoreNames({})
 end
 
 function GuardFeedback:reset()
@@ -63,7 +64,7 @@ function GuardFeedback:panel(index, parent, hud)
         end
         for number=1,MAX_SHIELDS do
             local glyph = self.api.construct("CanvasPanel",root)
-            local glyphSlot = self.api.place(root,glyph,0,8,ICON,ICON_HEIGHT)
+            local glyphSlot = self.api.place(root,glyph,0,ICON_TOP,ICON,ICON_HEIGHT)
             local empty = image(glyph,textures.empty)
             local clip = self.api.construct("CanvasPanel",glyph)
             local clipSlot = self.api.place(glyph,clip,0,0,ICON,ICON_HEIGHT)
@@ -87,7 +88,7 @@ function GuardFeedback:render(panel, fraction, threshold, broken, hitFlash, brea
     local start = (WIDTH-rowWidth)/2
     if panel.count~=count then
         for index,icon in ipairs(panel.icons) do
-            icon.slot:SetPosition({X=start+(index-1)*STEP,Y=8})
+            icon.slot:SetPosition({X=start+(index-1)*STEP,Y=ICON_TOP})
             self.api.visibility(icon.root,icon,index<=count and 4 or 1)
         end
         panel.count=count
@@ -111,7 +112,7 @@ function GuardFeedback:render(panel, fraction, threshold, broken, hitFlash, brea
             icon.tint=tint
         end
         if broken then
-            local spread = 10*math.min(1,age/0.22)
+            local spread = 10*math.min(1,age/SHATTER_SECONDS)
             icon.leftSlot:SetPosition({X=-spread,Y=spread*0.3});icon.rightSlot:SetPosition({X=spread,Y=spread*0.3})
             local opacity = math.max(0.35,1-age*0.8)
             icon.left:SetRenderOpacity(opacity);icon.right:SetRenderOpacity(opacity)
@@ -124,26 +125,8 @@ function GuardFeedback:render(panel, fraction, threshold, broken, hitFlash, brea
     panel.fraction,panel.shieldVisibility = fraction,showShields and 4 or 1
 end
 
-function GuardFeedback:restoreNames(active)
-    for address, entry in pairs(self.names) do
-        if not active[address] then
-            if self.api.valid(entry.widget) then entry.widget:SetRenderTranslation({X=entry.x,Y=entry.y}) end
-            self.names[address]=nil
-        end
-    end
-end
-
-function GuardFeedback:shiftName(widget, active)
-    if not self.api.valid(widget) then return end
-    local address = widget:GetAddress()
-    local entry = self.names[address]
-    if not entry then
-        local translation = widget.RenderTransform.Translation
-        entry = {widget=widget,x=translation.X,y=translation.Y}
-        self.names[address]=entry
-    end
-    active[address]=true
-    widget:SetRenderTranslation({X=entry.x,Y=entry.y-36})
+local function hasVisibleName(valid, widget)
+    return valid(widget) and widget:IsVisible() and widget:GetText():ToString()~=""
 end
 
 function GuardFeedback:anchor(objectIndex)
@@ -182,9 +165,24 @@ function GuardFeedback:anchor(objectIndex)
             local anchors,position,size,alignment = slot:GetAnchors(),slot:GetPosition(),slot:GetSize(),slot:GetAlignment()
             if anchors.Minimum.X~=anchors.Maximum.X or anchors.Minimum.Y~=anchors.Maximum.Y then return end
             local x = position.X+size.X*(0.5-alignment.X)-WIDTH/2
-            local y = position.Y-size.Y*alignment.Y-40
+            local hpTop = position.Y-size.Y*alignment.Y
+            local y = hpTop-40
+            if hasVisibleName(valid,gauge.text_enemy_name) or hasVisibleName(valid,gauge.text_soldier_name) then
+                -- The world-space widget clips raised names at its upper edge.
+                local bottom = hpTop+size.Y
+                local musou = gauge.canvas_muso
+                local musouSlot = valid(musou) and musou:IsVisible() and musou.Slot
+                local musouParent = valid(musouSlot) and musou:GetParent()
+                if valid(musouParent) and musouParent:GetAddress()==parent:GetAddress() and musouSlot:IsA(self.slotClass) then
+                    local musouAnchors = musouSlot:GetAnchors()
+                    if musouAnchors.Minimum.Y==anchors.Minimum.Y and musouAnchors.Maximum.Y==anchors.Maximum.Y then
+                        bottom = math.max(bottom,musouSlot:GetPosition().Y+musouSlot:GetSize().Y*(1-musouSlot:GetAlignment().Y))
+                    end
+                end
+                y = bottom+4-ICON_TOP
+            end
             if not finite(x) or not finite(y) then return end
-            result={parent=parent,gauge=gauge,anchors={Minimum={X=anchors.Minimum.X,Y=anchors.Minimum.Y},Maximum={X=anchors.Maximum.X,Y=anchors.Maximum.Y}},x=x,y=y}
+            result={parent=parent,anchors={Minimum={X=anchors.Minimum.X,Y=anchors.Minimum.Y},Maximum={X=anchors.Maximum.X,Y=anchors.Maximum.Y}},x=x,y=y}
         end)
     end)
     if result and not self.anchorReady then
@@ -239,20 +237,19 @@ function GuardFeedback:update(parent, hud)
     end
     count = math.max(0,math.min(3,count))
     now = finite(now) and now or 0
-    local activeNames = {}
     local newest,soundSequence = self.lastSequence,0
     local newestHit,hitSequence = self.lastHitSequence,0
     for index=1,count do
-        local token,group,member,x,y,z,pressure,threshold,opening,hitFlash,breakFlash,sequence,touch,objectIndex,refilled = self.api.bridge(16,index)
+        local token,group,member,x,y,z,pressure,threshold,opening,hitFlash,breakFlash,sequence,touch,objectIndex = self.api.bridge(16,index)
         local anchor
         if token and finite(x) and finite(y) and finite(z) and finite(pressure) and finite(threshold) and threshold>0 then
             anchor = self:anchor(objectIndex)
         end
-        local broken = finite(opening) and opening>0
         local breakActive = finite(breakFlash) and breakFlash>0
+        local broken = breakActive and self.duration-breakFlash<SHATTER_SECONDS
         if finite(touch) then
             newestHit = math.max(newestHit,touch)
-            if anchor and not broken and (hitFlash or 0)>0 and touch>self.lastHitSequence then hitSequence=math.max(hitSequence,touch) end
+            if anchor and not broken and (opening or 0)<=0 and (hitFlash or 0)>0 and touch>self.lastHitSequence then hitSequence=math.max(hitSequence,touch) end
         end
         if finite(sequence) then
             newest = math.max(newest,sequence)
@@ -260,7 +257,7 @@ function GuardFeedback:update(parent, hud)
                 soundSequence = sequence
             end
         end
-        local showBar = anchor and self.bar and (pressure>0 or broken or breakActive or refilled==1)
+        local showBar = anchor and self.bar and (pressure>0 or broken)
         local showIndicator = anchor and self.indicator and breakActive
         if showBar or showIndicator then
             local panel = self:panel(index,anchor.parent,hud)
@@ -268,13 +265,10 @@ function GuardFeedback:update(parent, hud)
             self.api.visibility(panel.root,panel,4)
             panel.slot:SetAnchors(anchor.anchors)
             if panel.x~=anchor.x or panel.y~=anchor.y then panel.slot:SetPosition({X=anchor.x,Y=anchor.y});panel.x,panel.y=anchor.x,anchor.y end
-            self:shiftName(anchor.gauge.text_enemy_name,activeNames)
-            self:shiftName(anchor.gauge.text_soldier_name,activeNames)
             local fraction = broken and 1 or math.max(0,math.min(1,pressure/threshold))
             self:render(panel,fraction,threshold,broken,hitFlash,breakFlash,showBar,showIndicator,now)
         elseif self.pool[index] then self.api.visibility(self.pool[index].root,self.pool[index],1) end
     end
-    self:restoreNames(activeNames)
     for index=count+1,3 do if self.pool[index] then self.api.visibility(self.pool[index].root,self.pool[index],1) end end
     if self.sound and soundSequence>0 and self.breakVolume<=0 then self:logSound(false,"unread",0,"cap-muted") end
     if self.sound and hitSequence>0 and self.hitVolume<=0 then self:logSound(true,"unread",0,"cap-muted") end

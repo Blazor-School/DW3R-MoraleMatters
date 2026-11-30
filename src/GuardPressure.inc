@@ -11,6 +11,7 @@ struct GuardActor
     uint64_t token;
     uint64_t touched;
     unsigned long breakSequence;
+    float health;
 };
 static GuardActor GuardActors[16384];
 static float GuardPulseCooldown[MaxGroups];
@@ -55,12 +56,12 @@ static GuardActor* GuardActorFor(void* character, bool create)
             else
                 return &actor;
         }
-        if (!reusable && (!actor.character || (actor.state.pressure == 0 && actor.state.opening == 0 && actor.state.cooldown == 0 && actor.state.hesitation == 0 && actor.state.disruptionCooldown == 0)))
+        if (!reusable && (!actor.character || (actor.state.pressure == 0 && actor.state.opening == 0 && actor.state.cooldown == 0 && actor.state.hesitation == 0 && actor.state.disruptionCooldown == 0 && actor.state.breakFlash == 0)))
             reusable = &actor;
     }
     if (!create || !reusable)
         return nullptr; // A full bucket leaves native behavior intact.
-    *reusable = {character, At<void*>(character, 0x2E0), At<int>(character, 0xC), At<int>(character, 0x7A0), At<int>(character, 0x7A4), {}, ++GuardFeedbackSequence, 0, 0};
+    *reusable = {character, At<void*>(character, 0x2E0), At<int>(character, 0xC), At<int>(character, 0x7A0), At<int>(character, 0x7A4), {}, ++GuardFeedbackSequence, 0, 0, CharacterHealth(character)};
     return reusable;
 }
 
@@ -92,9 +93,7 @@ int CollectGuardFeedback()
     uint64_t priorities[3] = {};
     for (auto& actor : GuardActors)
     {
-        // Keep the full shields visible for half a second after the opening.
-        const bool refilled = actor.state.opening <= 0 && actor.state.cooldown > 0 && actor.state.cooldown > GuardPressure.breakCooldown - 0.5f;
-        if (!actor.character || (actor.state.pressure <= 0 && actor.state.opening <= 0 && actor.state.breakFlash <= 0 && !refilled) || !Readable(actor.character, 0x8B8))
+        if (!actor.character || (actor.state.pressure <= 0 && actor.state.breakFlash <= 0) || !Readable(actor.character, 0x8B8))
             continue;
         void* group = GuardGroup(actor.character);
         if (!group || GuardActorFor(actor.character, false) != &actor)
@@ -115,7 +114,7 @@ int CollectGuardFeedback()
             priorities[n] = priorities[n - 1];
         }
         priorities[at] = actor.touched;
-        GuardFeedbackRows[at] = {actor.token, actor.group, actor.member, position[0], position[1], position[2], actor.state.pressure, GuardThreshold(actor.character, group), actor.state.opening, actor.state.hitFlash, actor.state.breakFlash, actor.breakSequence, actor.touched, actor.objectIndex, refilled};
+        GuardFeedbackRows[at] = {actor.token, actor.group, actor.member, position[0], position[1], position[2], actor.state.pressure, GuardThreshold(actor.character, group), actor.state.opening, actor.state.hitFlash, actor.state.breakFlash, actor.breakSequence, actor.touched, actor.objectIndex};
     }
     return GuardFeedbackCount;
 }
@@ -198,7 +197,7 @@ static void GuardDisruption(void* defender, void* group)
 // earned opening. No HP, attack-data flags, GAS attributes or animation rates change.
 extern "C" int MoraleMattersGuardDecision(void* component, void* attacker, uint32_t context, float damage)
 {
-    if (!GuardPressure.enabled || !(context & 0xFF) || (context & 0xFFFF0000) || !GuardTag || !GuardAbility || !Readable(component, 0x143) || !Readable(attacker, 0x8B8) || At<uint8_t>(attacker, 0x74C) >= 2 || At<uint8_t>(attacker, 0x787) || !isfinite(damage) || damage <= 0)
+    if (!GuardPressure.enabled || !(context & 0xFF) || !GuardTag || !GuardAbility || !Readable(component, 0x143) || !Readable(attacker, 0x8B8) || At<uint8_t>(attacker, 0x787) || !isfinite(damage) || damage <= 0)
         return 0;
     void* defender = At<void*>(component, 0xB8);
     void* group = GuardGroup(defender);
@@ -211,11 +210,14 @@ extern "C" int MoraleMattersGuardDecision(void* component, void* attacker, uint3
         return 0;
     const uint64_t flags = At<uint64_t>(data, 8);
     constexpr uint64_t excluded = 1024 | 524288 | 0x10000000 | 0x20000000 | 0x40000000 | 0x80000000ULL;
-    if (flags & excluded)
-        return 0; // Mounted attacks, throws, fixed damage, projectiles and unblockables stay native.
-    auto* actor = GuardActorFor(defender, true);
+    const bool eligible = !(context & 0xFFFF0000) && At<uint8_t>(attacker, 0x74C) < 2 && !(flags & excluded);
+    auto* actor = GuardActorFor(defender, eligible);
     if (!actor)
         return 0;
+    // Contact can interrupt recovery even when it cannot add pressure.
+    actor->state.Hit();
+    if (!eligible)
+        return 0; // Mounted attacks, throws, fixed damage, projectiles and unblockables stay native.
     if (actor->state.opening > 0)
         return 2;
     // Native guard-break immunity and already guaranteed breaks remain authoritative.
@@ -235,13 +237,16 @@ extern "C" int MoraleMattersGuardDecision(void* component, void* attacker, uint3
         if (!broke)
             return 0;
     }
-    if (actor->state.cooldown > 0)
-        return 0;
-    actor->state.Break(GuardPressure);
+    const bool newOpening = actor->state.cooldown <= 0;
+    actor->health = CharacterHealth(defender);
+    actor->state.Break(threshold, GuardPressure);
+    if (!newOpening)
+        actor->touched = ++GuardFeedbackSequence;
     actor->breakSequence = ++GuardBreakEvents;
-    GuardDisruption(defender, group);
+    if (newOpening)
+        GuardDisruption(defender, group);
     if (Config.liveEvidence || GuardBreakEvents <= 12 || GuardBreakEvents % 100 == 0)
-        Log("Guard break: group=%d member=%d morale=%.0f charge=%d native=%d opening=%.2fs.", actor->group, actor->member, GroupMorale(group), (flags & 1) != 0, naturalBreak, GuardPressure.openingSeconds);
+        Log("Guard break: group=%d member=%d morale=%.0f charge=%d native=%d opening=%.2fs.", actor->group, actor->member, GroupMorale(group), (flags & 1) != 0, naturalBreak, actor->state.opening);
     return naturalBreak ? 0 : 1;
 }
 
@@ -260,6 +265,13 @@ static bool TickGuardPressure(void* controller, float seconds)
     {
         *actor = {};
         return false;
+    }
+    if (actor->state.pressure > 0)
+    {
+        const float health = CharacterHealth(character);
+        if (isfinite(health) && health < actor->health)
+            actor->state.Hit();
+        actor->health = health;
     }
     actor->state.Advance(seconds, GroupMorale(group), GuardPressure);
     const int status = At<uint8_t>(controller, 0x3EC);

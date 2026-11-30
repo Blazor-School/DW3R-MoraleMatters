@@ -38,6 +38,27 @@ namespace MoraleMatters
     int MemberIdFromCharacter(void* character);
     float FrequencyForGroup(int id, bool officer);
     bool ProbeOnscreenHit(void* attacker, void* defender, float motion, float& nativeDamage, float& scaledDamage, float& outgoing, float& incoming);
+    struct GorePosition { double x, y, z; };
+    struct GoreImpact
+    {
+        void* attacker;
+        void* victim;
+        void* attributes;
+        int attackerIndex;
+        int victimIndex;
+        uint64_t flags;
+        uint64_t timestamp;
+        uint64_t id;
+        float before;
+        float after;
+        GorePosition source;
+        GorePosition target;
+        GorePosition projectile;
+    };
+    struct GoreStatistics { uint64_t calls, noResult, noLoss, confirmed, overflow; };
+    void CaptureGoreImpacts(bool enabled);
+    bool ReadGoreImpact(void* characterManager, GoreImpact& impact, int& victim, int& attacker);
+    GoreStatistics ReadGoreStatistics();
     float Encounter(int group, float distance, float hp, float maximum, bool& rallied);
     bool SetCharacterHealth(void* character, float value);
     void ClassifyUnit(int unit, bool elite);
@@ -56,7 +77,6 @@ namespace MoraleMatters
         unsigned long breakSequence;
         uint64_t hitSequence;
         int objectIndex;
-        bool refilled;
     };
     int CollectGuardFeedback();
     bool ReadGuardFeedback(int index, GuardFeedback& result);

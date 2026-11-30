@@ -22,6 +22,8 @@ local function widget()
  function w:SetRenderTranslation(value) self.RenderTransform.Translation=value end
  function w:SetAnchors(value) self.anchors=value end
  function w:SetVisibility(value) self.visible=value end
+ function w:IsVisible() return self.visible~=1 and self.visible~=2 end
+ function w:GetText() return {ToString=function() return self.text or "" end} end
  function w:SetPosition(value) self.position=value end
  function w:SetSize(value) self.size=value end
  function w:SetColorAndOpacity(value) self.color=value end
@@ -78,7 +80,7 @@ local customSound,customRequests,customHits=false,0,0
 local lastGain
 local missing=false
 local function row(token,pressure,flash,sequence,x,y)
- return {token,1,token,x or 300,y or 200,10,pressure,6,flash>0 and 0.9 or 0,0,flash,sequence or 0,0,1000+token}
+ return {token,1,token,x or 300,y or 200,10,flash>0 and 6 or pressure,6,flash>0 and 0.9 or 0,0,flash,sequence or 0,0,1000+token}
 end
 local function api(options)
  return {
@@ -113,7 +115,24 @@ check(panel.count==3 and panel.icons[1].remaining==1 and panel.icons[2].remainin
 check(near(panel.icons[2].clipSlot.size.X,12) and near(panel.slot.position.X,-80) and near(panel.slot.position.Y,44))
 check(panel.icons[1].clip.clipping==1 and panel.icons[1].fill.texture~=nil)
 check(panel.parent==gauges[1].canvas:GetAddress() and panel.slot.anchors.Minimum.X==0.5)
-check(gauges[1].gauge.text_enemy_name.RenderTransform.Translation.Y==-33)
+local gauge=gauges[1].gauge
+gauge.text_enemy_name.text="Lt. Commander"
+feedback:update(parent,hud)
+check(panel.slot.position.Y==92 and gauge.text_enemy_name.RenderTransform.Translation.Y==3)
+local musou=widget()
+function musou:GetParent() return gauges[1].canvas end
+musou.Slot=setmetatable({point={X=20,Y=106},extent={X=180,Y=10},align={X=0.5,Y=0}}, {__index=gauges[1].slot})
+gauge.canvas_muso=musou
+feedback:update(parent,hud)
+check(panel.slot.position.Y==112 and gauge.text_enemy_name.RenderTransform.Translation.Y==3)
+musou:SetVisibility(1)
+gauge.text_enemy_name:SetVisibility(1)
+gauge.text_soldier_name.text="Soldier"
+feedback:update(parent,hud)
+check(panel.slot.position.Y==92 and gauge.text_soldier_name.RenderTransform.Translation.Y==3)
+gauge.text_soldier_name.text=""
+feedback:update(parent,hud)
+check(panel.slot.position.Y==44)
 local writes=panel.label.writes
 local initialConstructed=constructed
 feedback:update(parent,hud);check(panel.label.writes==writes and constructed==initialConstructed)
@@ -174,23 +193,20 @@ entries={row(1,0,1.2,1)};now=1
 before=sounds;custom:update(parent,hud)
 check(customRequests==1 and sounds==before)
 custom:update(parent,hud);check(customRequests==1)
-entries[1][11]=0.9;custom:update(parent,hud)
+entries[1][11]=1.02;custom:update(parent,hud)
 check(custom.pool[1].icons[1].leftSlot.position.X<0 and custom.pool[1].icons[1].rightSlot.position.X>0)
 local customPanel=custom.pool[1]
-entries[1][9],entries[1][11],entries[1][15]=0,0.3,1
+entries[1][7],entries[1][11]=5.5,0.9
 custom:update(parent,hud)
 check(customPanel.visible==4 and customPanel.label.text=='GUARD BROKEN')
 check(customPanel.icons[1].clip.visible==4 and customPanel.icons[1].left.visible==1)
-for index=1,customPanel.count do check(customPanel.icons[index].remaining==1) end
+check(near(customPanel.icons[1].remaining,0.25) and customPanel.icons[2].remaining==0)
 check(customRequests==1)
-entries[1][9],entries[1][11],entries[1][15]=0.3,0,0
+entries[1][7],entries[1][9],entries[1][11]=5,0,0
 custom:update(parent,hud)
-check(customPanel.visible==4 and customPanel.label.visible==1 and customPanel.icons[1].left.visible==4)
-entries[1][9],entries[1][15]=0,1
-custom:update(parent,hud)
-check(customPanel.visible==4 and customPanel.label.visible==1)
-for index=1,customPanel.count do check(customPanel.icons[index].remaining==1) end
-entries[1][15]=0
+check(customPanel.visible==4 and customPanel.label.visible==1 and customPanel.icons[1].left.visible==1)
+check(near(customPanel.icons[1].remaining,0.5) and customPanel.icons[2].remaining==0)
+entries[1][7]=0
 custom:update(parent,hud)
 check(customPanel.visible==1)
 entries={row(1,3,0)};entries[1][8]=9;custom:update(parent,hud);check(custom.pool[1].count==5)

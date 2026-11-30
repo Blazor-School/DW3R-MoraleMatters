@@ -197,7 +197,7 @@ namespace
         swprintf(logPath, 32768, L"%ls\\MoraleMatters.log", path);
         LogFile = CreateFileW(logPath, GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
         ReadSettings();
-        Log("Morale Matters 1.9.0. Officer share=%.2f rally=%.0f/%.0fs healing=%.0f%% cooldown=%.0fs.", Config.officerDamageShare, Config.rallyBonus, Config.rallyDuration, Config.healFraction * 100, Config.healCooldown);
+        Log("Morale Matters 2.0.0. Officer share=%.2f rally=%.0f/%.0fs healing=%.0f%% cooldown=%.0fs.", Config.officerDamageShare, Config.rallyBonus, Config.rallyDuration, Config.healFraction * 100, Config.healCooldown);
         Log("Guard pressure: enabled=%d normal=%.1f charge=%.1f thresholds=%.1f/%.1f/%.1f opening=%.2fs disruption=%d radius=%.1fm targets=%d.", GuardPressure.enabled, GuardPressure.normalPressure, GuardPressure.chargePressure, GuardPressure.soldierThreshold, GuardPressure.eliteThreshold, GuardPressure.officerThreshold, GuardPressure.openingSeconds, GuardPressure.disruption, GuardPressure.disruptionRadius / 100, GuardPressure.disruptionTargets);
         Log("Guard feedback: bars=%d indicator=%d sound=%d indicatorDuration=%.2fs (UE4SS HUD).", GuardPressure.showPressureBar, GuardPressure.showBreakIndicator, GuardPressure.breakSound, GuardPressure.indicatorSeconds);
         Log("Battlefield: phasedRegroup=%d withdrawal=%.0fm reformScale=%.2f rescue=%d reward=%.0f battleCap=%.0f.", Behavior.withdrawal, Behavior.withdrawalDistance / 100, Behavior.withdrawalScale, Experience.rescue, Experience.rescueReward, Experience.rescueBattleCap);

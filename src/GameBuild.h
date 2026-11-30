@@ -53,6 +53,9 @@ namespace MoraleMatters
         case 0x15172D0: return 0x151B410;
         case 0x1517360: return 0x151B4A0;
         case 0x152D920: return 0x1533CD0;
+        case 0x15345A0: return 0x153A970;
+        case 0x15340B0: return 0x153A460;
+        case 0x1534911: return 0x153ACE1;
         case 0x1534995: return 0x153AD65;
         case 0x153499D: return 0x153AD6D;
         case 0x1534B60: return 0x153AF30;

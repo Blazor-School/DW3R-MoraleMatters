@@ -19,6 +19,7 @@ namespace MoraleMatters { void Log(const char*, ...) {} }
 static bool Dead(void* group) { return At<uint8_t>(group, 0x110) || At<uint8_t>(group, 0x186); }
 static bool Tag(void*, int tag) { return (tag == 0xCF && Charging) || (tag == 0xCE && Attacking) || (tag == 0xEA && Heavy); }
 static bool Ability(void*, uint8_t ability) { return ability == 0x16 && Immune; }
+static float Health(void* character) { return At<float>(character, 0x880); }
 static void* Owner(void* weak) { return At<void*>(weak, 0); }
 static bool Stop(void*, void*, int) { return Stopped; }
 static void Status(void* controller, uint8_t status) { At<uint8_t>(controller, 0x3EC) = status; }
@@ -153,6 +154,7 @@ static void Setup()
         At<void*>(character, 0x1C0) = Positions[id];
         At<void*>(character, 0x2E0) = Controllers[id];
         At<uint8_t>(character, 0x74C) = id ? 2 : 0;
+        At<float>(character, 0x880) = 100;
         At<int>(character, 0x7A0) = id == 0 || id == 11 ? 0 : id == 10 ? 2 : id == 9 ? 3 : 1;
         At<int>(character, 0x7A4) = id == 10 ? -1 : id;
         At<double>(Positions[id], 0x200) = id > 1 ? (id - 1) * 100 : 0;
@@ -210,6 +212,7 @@ int main(int argc, char** argv)
     Jump(TestRva<0x13AE060>(), reinterpret_cast<void*>(&Dead));
     Jump(TestRva<0x1746710>(), reinterpret_cast<void*>(&Tag));
     Jump(TestRva<0x175AFC0>(), reinterpret_cast<void*>(&Ability));
+    Jump(TestRva<0x17481D0>(), reinterpret_cast<void*>(&Health));
     Jump(TestRva<0x1397E81>(), reinterpret_cast<void*>(&GuardProbeBlocked));
     // Adjacent native branch destinations need short relative jumps, not
     // overlapping 12-byte absolute stubs.
@@ -239,16 +242,26 @@ int main(int argc, char** argv)
     CHECK(Hit(1) == 1); // Three setup hits and a charge reach six pressure.
     CHECK(At<uint16_t>(Component, 0x141) == 0x101);
     CHECK(CollectGuardFeedback() == 1 && ReadGuardFeedback(0, feedback));
-    CHECK(feedback.token == feedbackToken && feedback.pressure == 0 && Near(feedback.breakFlash, 1.2f) && feedback.breakSequence > 0 && !feedback.refilled);
+    CHECK(feedback.token == feedbackToken && Near(feedback.pressure, feedback.threshold) && Near(feedback.breakFlash, 1.2f) && feedback.breakSequence > 0);
     auto* actor = GuardActorFor(Characters[1], false);
-    CHECK(actor && Near(actor->state.opening, 0.9f) && actor->state.pressure == 0);
+    CHECK(actor && Near(actor->state.opening, 0.9f) && Near(actor->state.pressure, 6));
+    CHECK(!TickGuardPressure(Controllers[1], 0.1f)); // Break happened during this tick interval.
+    CHECK(!TickGuardPressure(Controllers[1], 0.2f));
+    CHECK(Near(actor->state.pressure, 5.6f)); // Recovery starts within the opening.
     CHECK(Hit() == 2); // Real native unguarded path during the earned opening.
     CHECK(At<uint16_t>(Component, 0x141) == 0);
+    At<float>(Characters[1], 0x880) = 90;
     CHECK(!TickGuardPressure(Controllers[1], GuardPressure.openingSeconds));
     CHECK(CollectGuardFeedback() == 1 && ReadGuardFeedback(0, feedback));
-    CHECK(feedback.token == feedbackToken && feedback.opening == 0 && feedback.pressure == 0 && feedback.refilled && feedback.breakFlash > 0);
-    for (int n = 0; n < 20; ++n) CHECK(Hit(1) == 0);
-    CHECK(!TickGuardPressure(Controllers[1], 3));
+    CHECK(feedback.token == feedbackToken && feedback.opening == 0 && Near(feedback.pressure, 5.6f));
+    CHECK(!TickGuardPressure(Controllers[1], 1.9f));
+    for (int n = 0; n < 20; ++n)
+    {
+        CHECK(Hit(1) == 0); // Cooldown blocks pressure gain but contact still prevents recovery.
+        CHECK(!TickGuardPressure(Controllers[1], 0.02f));
+    }
+    CHECK(Near(actor->state.pressure, 5.6f));
+    CHECK(!TickGuardPressure(Controllers[1], 5));
     CHECK(CollectGuardFeedback() == 0);
     CHECK(Hit(1) == 0);
     CHECK(Hit(1) == 1);
@@ -258,12 +271,33 @@ int main(int argc, char** argv)
     CHECK(Hit(1) == 0 && Hit(1) == 1);
     CHECK(!TickGuardPressure(Controllers[1], 0.5f));
     CHECK(CollectGuardFeedback() == 1 && ReadGuardFeedback(0, feedback));
-    CHECK(feedback.opening > 0 && feedback.breakFlash == 0 && !feedback.refilled);
+    CHECK(feedback.opening > 0 && feedback.breakFlash == 0 && Near(feedback.pressure, 6));
     CHECK(!TickGuardPressure(Controllers[1], 0.5f));
     CHECK(CollectGuardFeedback() == 1 && ReadGuardFeedback(0, feedback));
-    CHECK(feedback.opening == 0 && feedback.breakFlash == 0 && feedback.refilled);
+    CHECK(feedback.opening == 0 && feedback.breakFlash == 0 && Near(feedback.pressure, 5));
     CHECK(!TickGuardPressure(Controllers[1], 0.5f));
+    CHECK(CollectGuardFeedback() == 1 && ReadGuardFeedback(0, feedback) && Near(feedback.pressure, 4));
+    CHECK(Hit(0, 1, 40) == 1); // Another native break empties the shields during cooldown.
+    CHECK(CollectGuardFeedback() == 1 && ReadGuardFeedback(0, feedback) && Near(feedback.pressure, 6) && feedback.opening == 0);
+    CHECK(!TickGuardPressure(Controllers[1], 0.1f));
+    CHECK(!TickGuardPressure(Controllers[1], 3));
     CHECK(CollectGuardFeedback() == 0);
+
+    Setup();
+    CHECK(Hit(1) == 0);
+    CHECK(!TickGuardPressure(Controllers[1], 0.1f));
+    CHECK(!TickGuardPressure(Controllers[1], 1.9f));
+    CHECK(Hit(0, 0) == 2); // Unblocked damage does not reach the guard decision.
+    At<float>(Characters[1], 0x880) = 90;
+    CHECK(!TickGuardPressure(Controllers[1], 0.2f));
+    CHECK(!TickGuardPressure(Controllers[1], 1.9f));
+    CHECK(CollectGuardFeedback() == 1 && ReadGuardFeedback(0, feedback) && Near(feedback.pressure, 3));
+    At<uint8_t>(Characters[0], 0x74C) = 2;
+    CHECK(Hit(0) == 0); // Allied NPC attack can interrupt recovery without adding pressure.
+    CHECK(!TickGuardPressure(Controllers[1], 0.2f));
+    CHECK(CollectGuardFeedback() == 1 && ReadGuardFeedback(0, feedback) && Near(feedback.pressure, 3));
+    CHECK(!TickGuardPressure(Controllers[1], 2.25f));
+    CHECK(CollectGuardFeedback() == 1 && ReadGuardFeedback(0, feedback) && Near(feedback.pressure, 2.5f));
 
     Setup();
     constexpr uint64_t musou = 4, trueMusou = 8, musouFinisher = 256, ignoreGuard = 0x80000000ULL;
@@ -275,6 +309,7 @@ int main(int argc, char** argv)
     CHECK(Hit(1) == 1); // A charge can finish breaking a guard pressured by Musou.
     CHECK(Hit(musou) == 2);
     CHECK(!TickGuardPressure(Controllers[1], 4));
+    CHECK(!TickGuardPressure(Controllers[1], 5));
     CHECK(Hit(musou | 1) == 0 && Hit(musou | 1) == 1); // A charge-flagged Musou uses charge pressure.
 
     Setup();

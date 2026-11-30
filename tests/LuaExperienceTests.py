@@ -138,6 +138,7 @@ function widget(kind)
  function w:IsA(class) return self.kind==class.kind end
  function w:IsInViewport() return resultActive end
  function w:SetVisibility(v) self.visible=v end
+ function w:IsVisible() return self.visible~=1 and self.visible~=2 end
  function w:SetColorAndOpacity(c) self.color=c end
  function w:SetRenderTransformAngle(a) self.angle=a;self.angleWrites=(self.angleWrites or 0)+1 end
  function w:SetPosition(p) self.position=p end
@@ -145,6 +146,7 @@ function widget(kind)
  function w:SetAlignment(a) self.alignment=a end
  function w:SetSize(s) self.size=s end
  function w:SetText(t) self.text=t;self.writes=(self.writes or 0)+1 end
+ function w:GetText() return {ToString=function() return self.text or "" end} end
  function w:SetFont(f) self.Font=f end
  function w:SetJustification(value) self.justification=value end
  function w:GetOwningPlayer() if not classes.playerController then classes.playerController=widget('PlayerController') end;return classes.playerController end

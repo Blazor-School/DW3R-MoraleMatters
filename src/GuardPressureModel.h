@@ -37,6 +37,7 @@ namespace MoraleMatters
         float disruptionCooldown = 0;
         float hitFlash = 0;
         float breakFlash = 0;
+        bool hitSinceTick = false;
 
         void Advance(float seconds, float morale, const GuardPressureSettings& settings)
         {
@@ -48,27 +49,44 @@ namespace MoraleMatters
             disruptionCooldown = fmaxf(0, disruptionCooldown - seconds);
             hitFlash = fmaxf(0, hitFlash - seconds);
             breakFlash = fmaxf(0, breakFlash - seconds);
+            if (hitSinceTick)
+            {
+                hitSinceTick = false;
+                return;
+            }
             const float recovering = fmaxf(0, quiet + seconds - settings.recoveryDelay) - fmaxf(0, quiet - settings.recoveryDelay);
             quiet = fminf(settings.recoveryDelay, quiet + seconds);
             pressure = fmaxf(0, pressure - recovering * settings.recoveryPerSecond * BehaviorCurve(morale, 0.5f, 1, 1.5f));
         }
 
+        void Hit()
+        {
+            quiet = 0;
+            hitSinceTick = true;
+        }
+
         bool Block(bool charge, float threshold, const GuardPressureSettings& settings)
         {
-            if (!settings.enabled || opening > 0 || cooldown > 0)
+            if (!settings.enabled)
                 return false;
-            quiet = 0;
+            Hit();
+            if (opening > 0 || cooldown > 0)
+                return false;
             hitFlash = 0.15f;
             pressure += charge ? settings.chargePressure : settings.normalPressure;
             return pressure >= threshold;
         }
 
-        void Break(const GuardPressureSettings& settings)
+        void Break(float threshold, const GuardPressureSettings& settings)
         {
-            pressure = 0;
-            quiet = 0;
-            opening = settings.openingSeconds;
-            cooldown = settings.openingSeconds + settings.breakCooldown;
+            pressure = threshold;
+            quiet = settings.recoveryDelay;
+            hitSinceTick = true;
+            if (cooldown <= 0)
+            {
+                opening = settings.openingSeconds;
+                cooldown = settings.openingSeconds + settings.breakCooldown;
+            }
             hitFlash = 0;
             breakFlash = settings.indicatorSeconds;
         }

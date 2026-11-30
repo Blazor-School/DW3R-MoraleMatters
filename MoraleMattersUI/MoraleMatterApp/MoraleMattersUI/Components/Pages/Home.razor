@@ -491,7 +491,7 @@
                                         <ValidationMessage For="() => SettingForm.GuardPressureOfficerThreshold" />
                                     </div>
                                     <div class="wa-stack wa-gap-xs">
-                                        <RoarInputNumber @bind-Value="SettingForm.GuardPressureRecoveryDelaySeconds" Label="Recovery delay (s)" Hint="Time without blocking before pressure starts to recover." min="0" max="10" step="0.1" />
+                                        <RoarInputNumber @bind-Value="SettingForm.GuardPressureRecoveryDelaySeconds" Label="Recovery delay (s)" Hint="Time without blocked hits or HP loss before shields recover. A guard break skips this delay until the next hit." min="0" max="10" step="0.1" />
                                         <ValidationMessage For="() => SettingForm.GuardPressureRecoveryDelaySeconds" />
                                         <RoarInputNumber @bind-Value="SettingForm.GuardPressureRecoveryPerSecond" Label="Pressure recovery per second" Hint="Half this rate at very low morale; 1.5 times at very high morale." min="0" max="20" step="0.1" />
                                         <ValidationMessage For="() => SettingForm.GuardPressureRecoveryPerSecond" />
@@ -513,6 +513,45 @@
                                     <RoarInputNumber @bind-Value="SettingForm.GuardPressureDisruptionMaxTargets" Label="Maximum nearby troops" min="0" max="16" step="1" />
                                     <ValidationMessage For="() => SettingForm.GuardPressureDisruptionMaxTargets" />
                                 </div>
+                            </div>
+                        </RoarDetails>
+                        <RoarDetails Appearance="DetailsAppearance.FilledOutlined">
+                            <div slot="@DetailsSlot.Summary">
+                                <div class="wa-heading-l">
+                                    <RoarIcon Name="droplet" />
+                                    Battlefield gore
+                                </div>
+                            </div>
+                            <div class="wa-stack wa-gap-xs">
+                                <RoarSwitch @bind-Value="SettingForm.GoreEnabled" Hint="Adds directional blood on confirmed injuries around the local cameras.">Blood spray</RoarSwitch>
+                                <RoarInputNumber @bind-Value="SettingForm.GoreBloodIntensity" Label="Blood intensity" Hint="Overall droplet density and size." min="0" max="2.5" step="0.05" Disabled="@(!SettingForm.GoreEnabled)" />
+                                <ValidationMessage For="() => SettingForm.GoreBloodIntensity" />
+                                <RoarInputNumber @bind-Value="SettingForm.GoreNormalAttackIntensity" Label="Normal attack intensity" Hint="Applies to normal and mounted attacks." min="0" max="2.5" step="0.05" Disabled="@(!SettingForm.GoreEnabled)" />
+                                <ValidationMessage For="() => SettingForm.GoreNormalAttackIntensity" />
+                                <RoarInputNumber @bind-Value="SettingForm.GoreChargeAttackIntensity" Label="Charge attack intensity" Hint="Applies to Charge and elemental attack profiles." min="0" max="2.5" step="0.05" Disabled="@(!SettingForm.GoreEnabled)" />
+                                <ValidationMessage For="() => SettingForm.GoreChargeAttackIntensity" />
+                                <RoarInputNumber @bind-Value="SettingForm.GoreMusouIntensity" Label="Musou intensity" Hint="Applies to Musou and True Musou." min="0" max="2.5" step="0.05" Disabled="@(!SettingForm.GoreEnabled)" />
+                                <ValidationMessage For="() => SettingForm.GoreMusouIntensity" />
+                                <RoarInputNumber @bind-Value="SettingForm.GoreProjectileIntensity" Label="Projectile intensity" Hint="Applies to supported arrows and other projectiles." min="0" max="2.5" step="0.05" Disabled="@(!SettingForm.GoreEnabled)" />
+                                <ValidationMessage For="() => SettingForm.GoreProjectileIntensity" />
+                                <RoarInputNumber @bind-Value="SettingForm.GoreOfficerIntensity" Label="Officer intensity" Hint="Multiplies intensity for officer and playable victims." min="0.5" max="2" step="0.05" Disabled="@(!SettingForm.GoreEnabled)" />
+                                <ValidationMessage For="() => SettingForm.GoreOfficerIntensity" />
+                                <RoarSwitch @bind-Value="SettingForm.GoreGroundSplatter" Disabled="@(!SettingForm.GoreEnabled)" Hint="Leaves irregular marks on eligible ground.">Ground splatter</RoarSwitch>
+                                <RoarSwitch @bind-Value="SettingForm.GoreWallSplatter" Disabled="@(!SettingForm.GoreEnabled)" Hint="Leaves marks on eligible static walls.">Wall splatter</RoarSwitch>
+                                <RoarSwitch @bind-Value="SettingForm.GoreBloodPools" Disabled="@(!SettingForm.GoreEnabled)" Hint="Allows limited spreading pools under eligible defeated characters.">Blood pools</RoarSwitch>
+                                <RoarInputNumber @bind-Value="SettingForm.GoreBloodPoolSize" Label="Blood pool size" Hint="Scales the maximum size of blood pools." min="0.35" max="1.6" step="0.05" Disabled="@(!SettingForm.GoreEnabled)" />
+                                <ValidationMessage For="() => SettingForm.GoreBloodPoolSize" />
+                                <RoarInputNumber @bind-Value="SettingForm.GoreMaxActiveDecals" Label="Maximum surface marks" Hint="Shared cap for splatter and pools. Zero disables both." min="0" max="100" step="1" Disabled="@(!SettingForm.GoreEnabled)" />
+                                <ValidationMessage For="() => SettingForm.GoreMaxActiveDecals" />
+                                <RoarInputNumber @bind-Value="SettingForm.GoreDecalLifetime" Label="Surface mark lifetime" Hint="How long marks and pools remain in seconds." min="3" max="90" step="1" Disabled="@(!SettingForm.GoreEnabled)" />
+                                <ValidationMessage For="() => SettingForm.GoreDecalLifetime" />
+                                <RoarInputNumber @bind-Value="SettingForm.GoreMaxEffectDistance" Label="Maximum effect distance" Hint="Metres from a local camera. Density falls off with distance." min="5" max="65" step="1" Disabled="@(!SettingForm.GoreEnabled)" />
+                                <ValidationMessage For="() => SettingForm.GoreMaxEffectDistance" />
+                                <RoarInputNumber @bind-Value="SettingForm.GoreParticleQuality" Label="Particle quality" Hint="1 Low, 2 Standard, 3 High." min="1" max="3" step="1" Disabled="@(!SettingForm.GoreEnabled)" />
+                                <ValidationMessage For="() => SettingForm.GoreParticleQuality" />
+                                <RoarSwitch @bind-Value="SettingForm.GoreAffectAllies" Disabled="@(!SettingForm.GoreEnabled)" Hint="Allows blood on allied characters.">Affect allies</RoarSwitch>
+                                <RoarSwitch @bind-Value="SettingForm.GoreAffectPlayer" Disabled="@(!SettingForm.GoreEnabled)" Hint="Allows blood on playable characters when the faction filter permits it.">Affect player</RoarSwitch>
+                                <RoarSwitch @bind-Value="SettingForm.GoreDebugMode" Hint="Writes sample hit details and effect counters to the UE4SS log.">Log blood effects</RoarSwitch>
                             </div>
                         </RoarDetails>
                         <RoarDetails Appearance="DetailsAppearance.FilledOutlined">

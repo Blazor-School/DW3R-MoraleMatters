@@ -8,8 +8,9 @@ You can configure these features through **Morale Matters UI**, including their 
 
 ## Features
 
-- **Guard feedback (1.9.0):** Up to three recently pressured enemies show a larger row of gold fortitude shields inspired by the supplied Origins clip. Shields drain as pressure builds, pulse on blocked hits, and split apart with a larger **GUARD BROKEN** message. They refill to full as soon as the opening ends and briefly show the full row. Ordinary/elite/officer defaults display 3/5/6 shields; the icons represent remaining guard strength rather than a count of hits. The shields attach directly to each enemy's native floating HP gauge, above the HP strip and below the raised name, and inherit its camera movement, scaling and visibility. They hide when the native gauge is unavailable, after recovery feedback ends, and on results screens. Blocked hits and full breaks play distinct short samples from the reference clip, deduplicated and rate-limited across simultaneous events. Full breaks take priority over hit cues. Under **Behavior settings → Guard pressure**, independently toggle shields, break indicators and sound, or adjust indicator duration (default `1.2` seconds). Feedback remains available with the corps HUD disabled.
-- **Guard pressure and breakthroughs (1.9.0):** Blocked player melee hits build pressure on each enemy. Normal hits and Musou hits add `1` by default, and hits with the game’s charge flag add `3`. Default break thresholds are `6` for ordinary troops, `9` for classified elites and `12` for named officers. Breaking a guard uses the native recoil/effect and creates a `0.9`-second opening against subsequent player melee hits. Partial pressure recovers after `2` seconds without blocking; high morale improves recovery without increasing thresholds. A break can make up to `6` nearby ordinary melee troops within `4` metres hesitate: `0.8` seconds at reference morale, longer at low morale and shorter at high morale. Active attacks, named officers, allies and scripted orders are excluded from hesitation. Separate break and disruption cooldowns limit repeated triggering. Native charge-interrupt counterattacks retain their rules. Configure **Guard pressure** under **Behavior settings**, or `[GuardPressure]` in the INI; the feature works independently of behavior and damage scaling.
+- **Battlefield gore (2.0.0)** — Enable **Blood spray** under **Battlefield gore** or set `[Gore] Enabled=1`. Confirmed physical injuries near the local camera can produce directional sprays with branching liquid streams, ground and wall splatter, or occasional expanding blood pools after a knockout. Charge and Musou can produce wider sprays, while distant hits and projectiles use smaller droplet effects. Blood is off by default.
+- **Guard feedback (1.9.0):** Up to three recently pressured enemies show a larger row of gold fortitude shields inspired by the supplied Origins clip. Shields drain as pressure builds, pulse on blocked hits, and split apart with a larger **GUARD BROKEN** message. After a break, they refill gradually as soon as the enemy has a damage-free interval. Further hits pause recovery. Ordinary/elite/officer defaults display 3/5/6 shields; the icons represent remaining guard strength rather than a count of hits. The shields attach directly to each enemy's native floating HP gauge, above the HP strip for unnamed enemies and below the native gauges when a name is visible, and inherit its camera movement, scaling and visibility. They hide when the native gauge is unavailable, after recovery feedback ends, and on results screens. Blocked hits and full breaks play distinct short samples from the reference clip, deduplicated and rate-limited across simultaneous events. Full breaks take priority over hit cues. Under **Behavior settings → Guard pressure**, independently toggle shields, break indicators and sound, or adjust indicator duration (default `1.2` seconds). Feedback remains available with the corps HUD disabled.
+- **Guard pressure and breakthroughs (1.9.0):** Blocked player melee hits build pressure on each enemy. Normal hits and Musou hits add `1` by default, and hits with the game’s charge flag add `3`. Default break thresholds are `6` for ordinary troops, `9` for classified elites and `12` for named officers. Breaking a guard uses the native recoil/effect and creates a `0.9`-second opening against subsequent player melee hits. Partial pressure recovers after `2` seconds without blocked hits or HP loss. The delay is skipped after a break until the next hit. High morale improves recovery without increasing thresholds. A break can make up to `6` nearby ordinary melee troops within `4` metres hesitate: `0.8` seconds at reference morale, longer at low morale and shorter at high morale. Active attacks, named officers, allies and scripted orders are excluded from hesitation. Separate break and disruption cooldowns limit repeated triggering. Native charge-interrupt counterattacks retain their rules. Configure **Guard pressure** under **Behavior settings**, or `[GuardPressure]` in the INI; the feature works independently of behavior and damage scaling.
 - **Combat scaling:** Set damage dealt, damage taken and AI attack frequency at five morale levels. Effects change gradually between those levels and apply to both armies. Named-officer effect strength is adjustable; player characters do not receive their own morale multipliers.
 - **Weapon fusion.** Matching numeric tiles take the donor value when it is higher. A lower or equal donor increases the destination by `2` by default, configurable under **Weapon fusion** or `[WeaponFusion] Increment`. Values saturate at the signed 32-bit storage limit. Other officer skills retain native rules.
 - **Bodyguard Weapon Fusion (1.9.0).** Select **Weapon Fusion** under **Bodyguard** in Equipment before starting a stage. In Camp, open **Musou Officers** and choose an officer to reach the same Equipment menu. Choose a weapon to keep and an unequipped donor from the same weapon family. Matching bodyguard skills use the same higher-value and lower-or-equal increment rules as officer weapons. Confirm to consume the donor. In Camp, save when leaving. Turning off `[WeaponFusion] Enabled` hides the Bodyguard entry and restores the native officer fusion rules.
@@ -63,6 +64,7 @@ Expand a section in **Mod Settings** and adjust the options you want. Each secti
 | Section | What you can change |
 | --- | --- |
 | **Combat settings** | Damage dealt, damage taken and AI attack frequency at five morale levels; named-officer effect strength; archer random targeting and damage taken; morale penalties for casualties. |
+| **Battlefield gore** | Directional blood on confirmed damage, surface splatter and optional blood pools. |
 | **Behavior settings** | AI decisions, formation spacing, infantry regrouping, panic after nearby defeats, passive recovery, commander leadership, guard pressure and local disruption, and support between nearby enemy corps. |
 | **Item drops** | Required combo hits and the chance of meat buns versus arrows. |
 | **Rally allies** | Approach distance, temporary morale, healing, cooldowns and support popup text. |
@@ -90,6 +92,31 @@ Edits are not saved automatically. Select **Save settings** when finished. Corre
 #### Restore defaults
 
 **Restore defaults** resets the entire settings form to the UI's defaults. Select **Save settings** to write those defaults to the game folder, then restart the game. It does not undo an installation or restore your previous custom configuration.
+
+### Battlefield gore settings
+
+| INI setting | Default | Effect |
+| --- | ---: | --- |
+| Enabled | 0 | Master switch |
+| BloodIntensity | 1 | Overall density and size, 0–2.5 |
+| NormalAttackIntensity | 1 | Normal and mounted attacks, 0–2.5 |
+| ChargeAttackIntensity | 1.2 | Charge and standalone elemental attacks, 0–2.5 |
+| MusouIntensity | 0.9 | Musou and True Musou, 0–2.5 |
+| ProjectileIntensity | 0.55 | Qualifying arrow and projectile hits, 0–2.5 |
+| OfficerIntensity | 1.15 | Officer and playable victim multiplier, 0.5–2 |
+| GroundSplatter | 1 | Surface marks on eligible ground |
+| WallSplatter | 1 | Surface marks on eligible walls |
+| BloodPools | 1 | Limited pools at eligible defeats |
+| BloodPoolSize | 1 | Maximum pool size multiplier, 0.35–1.6 |
+| MaxActiveDecals | 56 | Shared surface-mark and pool cap, 0–100 |
+| DecalLifetime | 18 | Surface-mark lifetime in seconds, 3–90 |
+| MaxEffectDistance | 28 | Maximum camera distance in metres, 5–65 |
+| ParticleQuality | 2 | 1 Low, 2 Standard, 3 High |
+| AffectAllies | 1 | Include injuries to allies |
+| AffectPlayer | 1 | Include injuries to playable characters if the faction filter permits |
+| DebugMode | 0 | Log selected impacts and counters to UE4SS.log |
+
+Previously saved `Enabled` and `GroundSplatter` values still apply. The retired `FlyingParts`, `DropletsPerBurst` and `MaxActiveSprays` options are ignored. Restart the game after changing settings.
 
 ## Troubleshooting
 

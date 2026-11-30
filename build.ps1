@@ -108,6 +108,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Lua battlefield/HUD integration tests failed (
 if ($LASTEXITCODE -ne 0) { throw 'Lua guard pressure presentation tests failed' }
 & $PythonPath (Join-Path $projectRoot 'tests\LuaInfantryTests.py')
 if ($LASTEXITCODE -ne 0) { throw 'Lua infantry break and recovery tests failed' }
+& $PythonPath (Join-Path $projectRoot 'tests\LuaGoreTests.py')
+if ($LASTEXITCODE -ne 0) { throw 'Lua battlefield gore tests failed' }
 & $PythonPath (Join-Path $projectRoot 'tests\GuardFeedbackAssets.py')
 if ($LASTEXITCODE -ne 0) { throw 'Guard shield/audio assets are missing or invalid' }
 Invoke-Compiler (@('c++') + $flags + @('-std=c++17', '-static', '-municode', '-o', $probe, (Join-Path $projectRoot 'tests\HostProbe.cpp')))
@@ -122,7 +124,7 @@ foreach ($document in @('README.md', 'VERIFICATION.md', 'LICENSE.txt')) {
     if (Test-Path -LiteralPath (Join-Path $projectRoot $document)) { Copy-Item -LiteralPath (Join-Path $projectRoot $document) -Destination $packageRoot -Force }
 }
 Copy-Item -LiteralPath (Join-Path $projectRoot 'vendor\minhook\LICENSE.txt') -Destination (Join-Path $packageRoot 'MinHook-LICENSE.txt') -Force
-$archive = Join-Path $projectRoot 'MoraleMatters-v1.9.0.zip'
+$archive = Join-Path $projectRoot 'MoraleMatters-v2.0.0.zip'
 Compress-Archive -Path (Join-Path $packageRoot '*') -DestinationPath $archive -Force
 if ($Install) {
     if (Get-Process -Name $gameProcesses -ErrorAction SilentlyContinue) { throw 'Close the game before installing.' }
